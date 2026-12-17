@@ -44,12 +44,20 @@ async function enviarMensaje(para, texto) {
     body: JSON.stringify({ messaging_product: 'whatsapp', to: para, type: 'text', text: { body: texto } }),
   });
   if (!res.ok) console.error('Error al enviar a WhatsApp:', res.status, await res.text());
+  else console.log(`[envío] respuesta enviada a ...${String(para).slice(-4)}`);
 }
 
 async function procesar(body) {
   const valor = body?.entry?.[0]?.changes?.[0]?.value;
   const msg = valor?.messages?.[0];
-  if (!msg) return; // Puede ser un aviso de estado (entregado, leído), se ignora.
+  if (!msg) {
+    // Puede ser un aviso de estado (entregado, leído, fallido).
+    const st = valor?.statuses?.[0];
+    if (st) console.log(`[webhook] estado: ${st.status}`, st.errors ? JSON.stringify(st.errors) : '');
+    else console.log('[webhook] aviso sin mensaje:', JSON.stringify(body).slice(0, 500));
+    return;
+  }
+  console.log(`[webhook] mensaje de ...${String(msg.from).slice(-4)} tipo ${msg.type}`);
 
   const de = msg.from;
   const texto = msg.type === 'text' ? msg.text.body : '';
@@ -68,6 +76,7 @@ async function procesar(body) {
 http
   .createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
+    if (url.pathname === '/webhook') console.log(`[webhook] ${req.method} recibido`);
     // Página de inicio: sirve para comprobar que el bot está en línea
     if (url.pathname === '/') return res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Bot de El Molino en línea ✅');
     // Política de privacidad (Meta pide una dirección para poder publicar la app)

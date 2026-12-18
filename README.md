@@ -1,21 +1,23 @@
 # Bot de WhatsApp de El Molino (versión básica)
 
 ## Qué hace
-Cuando un cliente escribe, el bot responde con un menú:
+Cuando un cliente escribe, el bot responde con botones de WhatsApp:
 
-1. **Ver productos y precios**: muestra el catálogo por categorías.
-2. **Hacer un pedido**: pregunta productos y cantidades, nombre y dirección, y confirma.
-3. **Horarios y dirección**.
-4. **Hablar con un asesor**: el bot se calla y avisa al negocio.
+1. **Comprar**: muestra el catálogo con listas para tocar (Perros, Gatos, Snacks, Cerdos, Pollos y gallinas, Granos y maíz).
+   El cliente elige producto, presentación y cantidad; puede agregar varios productos, y al finalizar da su nombre y dirección.
+   Si no encuentra algo, puede escribirlo en **Otro producto**.
+2. **Horario y lugar**.
+3. **Hablar con asesor**: el bot se calla y avisa al negocio.
 
-Cada pedido o solicitud de asesor se envía como aviso al número `NUMERO_ASESOR`.
+El cliente puede tocar las opciones o escribir su número. Cada pedido o solicitud de asesor se envía como aviso al número `NUMERO_ASESOR`.
 El cliente puede escribir **menu** en cualquier momento para volver al inicio.
 
 ## Archivos
-- `negocio.js`: datos del negocio (catálogo, precios, horarios). **Lo que dice [PENDIENTE] hay que llenarlo.**
+- `catalogo.js`: productos, presentaciones y **precios**. Donde dice `precio: null` el bot muestra "Precio por confirmar".
+- `negocio.js`: datos del negocio (horarios, dirección). **Lo que dice [PENDIENTE] hay que llenarlo.**
 - `bot.js`: la lógica de la conversación.
 - `simulador.js`: para probar el bot en la terminal sin WhatsApp.
-- `server.js`: conecta el bot con WhatsApp Cloud API de Meta.
+- `server.js`: conecta el bot con WhatsApp Cloud API de Meta (botones y listas interactivas).
 
 ## Probar sin WhatsApp
 Con Node.js 20 o superior instalado:

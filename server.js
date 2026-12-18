@@ -4,7 +4,7 @@
 
 const http = require('http');
 const fs = require('fs');
-const { responder } = require('./bot');
+const { responder, comoTexto } = require('./bot');
 
 // Carga .env sin dependencias
 if (fs.existsSync(__dirname + '/.env')) {
@@ -37,14 +37,66 @@ const PRIVACIDAD = `<!doctype html><html lang="es"><head><meta charset="utf-8"><
 <p>Puedes pedir que consultemos, corrijamos o borremos tus datos escribiéndonos por este mismo WhatsApp, conforme a la Ley 1581 de 2012 de Colombia.</p>
 </body></html>`;
 
-async function enviarMensaje(para, texto) {
+async function llamarWhatsApp(cuerpo) {
   const res = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${PHONE_NUMBER_ID}/messages`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messaging_product: 'whatsapp', to: para, type: 'text', text: { body: texto } }),
+    body: JSON.stringify({ messaging_product: 'whatsapp', ...cuerpo }),
   });
-  if (!res.ok) console.error('Error al enviar a WhatsApp:', res.status, await res.text());
-  else console.log(`[envío] respuesta enviada a ...${String(para).slice(-4)}`);
+  if (!res.ok) {
+    console.error('Error al enviar a WhatsApp:', res.status, await res.text());
+    return false;
+  }
+  console.log(`[envío] ${cuerpo.type} enviado a ...${String(cuerpo.to).slice(-4)}`);
+  return true;
+}
+
+function enviarMensaje(para, texto) {
+  return llamarWhatsApp({ to: para, type: 'text', text: { body: texto } });
+}
+
+// Recorta al largo máximo que permite WhatsApp (cuenta caracteres, no bytes)
+const recortar = (s, max) => {
+  const letras = Array.from(s || '');
+  return letras.length <= max ? letras.join('') : letras.slice(0, max - 1).join('') + '…';
+};
+const largo = (s) => Array.from(s || '').length;
+
+// Envía una respuesta del bot. Si trae opciones, usa botones (hasta 3) o una lista (hasta 10).
+async function enviarRespuesta(para, r) {
+  if (!r.texto) return;
+  const ops = r.opciones;
+  if (!ops || !ops.length || ops.length > 10) return enviarMensaje(para, comoTexto(r));
+
+  const body = { text: recortar(r.texto, 1024) };
+  let interactive;
+  if (ops.length <= 3 && ops.every((o) => largo(o.titulo) <= 20 && !o.descripcion)) {
+    interactive = {
+      type: 'button',
+      body,
+      action: { buttons: ops.map((o, i) => ({ type: 'reply', reply: { id: String(i + 1), title: o.titulo } })) },
+    };
+  } else {
+    interactive = {
+      type: 'list',
+      body,
+      action: {
+        button: recortar(r.boton || 'Ver opciones', 20),
+        sections: [
+          {
+            rows: ops.map((o, i) => ({
+              id: String(i + 1),
+              title: recortar(o.titulo, 24),
+              ...(o.descripcion ? { description: recortar(o.descripcion, 72) } : {}),
+            })),
+          },
+        ],
+      },
+    };
+  }
+  const ok = await llamarWhatsApp({ to: para, type: 'interactive', interactive });
+  // Si WhatsApp rechaza el mensaje interactivo, se manda como texto con números
+  if (!ok) await enviarMensaje(para, comoTexto(r));
 }
 
 async function procesar(body) {
@@ -60,14 +112,18 @@ async function procesar(body) {
   console.log(`[webhook] mensaje de ...${String(msg.from).slice(-4)} tipo ${msg.type}`);
 
   const de = msg.from;
-  const texto = msg.type === 'text' ? msg.text.body : '';
+  let texto = '';
+  if (msg.type === 'text') texto = msg.text.body;
+  // Cuando el cliente toca un botón o una opción de lista, llega el número de la opción
+  else if (msg.type === 'interactive') texto = msg.interactive?.button_reply?.id || msg.interactive?.list_reply?.id || '';
+  else if (msg.type === 'button') texto = msg.button?.text || '';
   const r = responder(de, texto || 'menu');
-  if (r.texto) await enviarMensaje(de, r.texto);
+  await enviarRespuesta(de, r);
 
   if (r.alerta && NUMERO_ASESOR) {
     const aviso =
       r.alerta.tipo === 'pedido'
-        ? `🛒 Nuevo pedido de +${de}\nProductos: ${r.alerta.pedido.productos}\nNombre: ${r.alerta.pedido.nombre}\nDirección: ${r.alerta.pedido.direccion}`
+        ? `🛒 Nuevo pedido de +${de}\n${r.alerta.pedido.productos}\nNombre: ${r.alerta.pedido.nombre}\nDirección: ${r.alerta.pedido.direccion}`
         : `👤 El cliente +${de} pidió hablar con un asesor.`;
     await enviarMensaje(NUMERO_ASESOR, aviso);
   }

@@ -11,28 +11,6 @@ module.exports = {
   direccion: '[PENDIENTE: dirección del local]',
   zonaDomicilios: '[PENDIENTE: barrios o municipios donde se hacen entregas]',
 
-  // Catálogo por categoría. Agrega productos y precios cuando los tengas.
-  catalogo: [
-    {
-      categoria: 'Concentrados',
-      productos: [
-        { nombre: 'Concentrado para perros', precio: '[PENDIENTE]' },
-        { nombre: 'Concentrado para gatos', precio: '[PENDIENTE]' },
-        { nombre: 'Concentrado para cerdos', precio: '[PENDIENTE]' },
-        { nombre: 'Concentrado para ganado', precio: '[PENDIENTE]' },
-      ],
-    },
-    {
-      categoria: 'Granos y maíz',
-      productos: [
-        { nombre: 'Maíz molido', precio: '[PENDIENTE]' },
-        { nombre: 'Trillado blanco', precio: '[PENDIENTE]' },
-        { nombre: 'Trillado amarillo', precio: '[PENDIENTE]' },
-      ],
-    },
-    {
-      categoria: 'Otros productos',
-      productos: [{ nombre: '[PENDIENTE: completar catálogo]', precio: '[PENDIENTE]' }],
-    },
-  ],
+  // Catálogo de productos y precios: está en catalogo.js
+  catalogo: require('./catalogo'),
 };
